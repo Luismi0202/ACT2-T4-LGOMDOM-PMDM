@@ -55,6 +55,7 @@ import androidx.compose.ui.res.painterResource
 import com.example.act2_t4_pmdm_mapsapi.model.Store
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import coil.compose.AsyncImage
 
 @Composable
 fun StoreCard(
@@ -152,15 +153,26 @@ fun StoreCard(
                         .height(100.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Foto
-                    Image(
-                        painter = painterResource(id = store.foto),
-                        contentDescription = store.nombre,
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop
-                    )
+                    // Foto - usar URL de Google Places si está disponible, si no usar imagen local
+                    if (store.fotoUrl != null) {
+                        AsyncImage(
+                            model = store.fotoUrl,
+                            contentDescription = store.nombre,
+                            modifier = Modifier
+                                .size(100.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(id = store.foto),
+                            contentDescription = store.nombre,
+                            modifier = Modifier
+                                .size(100.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
 
                     Spacer(modifier = Modifier.width(12.dp))
 

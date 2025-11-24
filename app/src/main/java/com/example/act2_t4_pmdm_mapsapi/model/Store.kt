@@ -12,7 +12,8 @@ data class Store(
     val longitud: Double,
     val descripcion: String,
     val oferta: Boolean,
-    @DrawableRes val foto: Int
+    @DrawableRes val foto: Int,
+    val fotoUrl: String? = null  // URL de foto desde Google Places
 )
 
 val storesData = listOf(

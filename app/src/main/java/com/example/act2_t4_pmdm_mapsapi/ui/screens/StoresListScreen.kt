@@ -21,13 +21,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.act2_t4_pmdm_mapsapi.model.Store
-import com.example.act2_t4_pmdm_mapsapi.model.storesData
 import com.example.act2_t4_pmdm_mapsapi.ui.components.StoreCard
 import com.example.act2_t4_pmdm_mapsapi.utils.SoundManager
+import com.example.act2_t4_pmdm_mapsapi.utils.GooglePlacesRepository
+import com.google.android.gms.location.LocationServices
+import kotlinx.coroutines.tasks.await
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,10 +45,62 @@ fun StoresListScreen(
     onNavigateToMap: () -> Unit,
     onNavigateToSensors: () -> Unit
 ) {
+     val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+    var nearbyStores by remember { mutableStateOf<List<Store>>(emptyList()) }
+    val composableContext = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        try {
+            // Obtener tiendas cercanas ordenadas
+            var stores = com.example.act2_t4_pmdm_mapsapi.model.storesData.take(5)
+            try {
+                val location = fusedLocationClient.lastLocation.await()
+                if (location != null) {
+                    val allStores = com.example.act2_t4_pmdm_mapsapi.model.storesData
+                    stores = allStores
+                        .sortedBy { store ->
+                            val dx = store.latitud - location.latitude
+                            val dy = store.longitud - location.longitude
+                            Math.sqrt(dx * dx + dy * dy)
+                        }
+                        .take(5)
+                }
+            } catch (e: SecurityException) {
+                // Usar tiendas por defecto si hay error de ubicación
+            }
+
+            // Intentar cargar imágenes de Google Places API
+            // IMPORTANTE: El usuario debe configurar su API key en strings.xml o como variable de entorno
+            val apiKey = try {
+                composableContext.resources.getString(
+                    composableContext.resources.getIdentifier("google_maps_api_key", "string", composableContext.packageName)
+                )
+            } catch (e: Exception) {
+                ""  // Si no hay API key configurada, simplemente usar las imágenes locales
+            }
+
+            if (apiKey.isNotEmpty()) {
+                try {
+                    val repository = GooglePlacesRepository(composableContext)
+                    nearbyStores = repository.fetchPhotosForStores(stores, apiKey)
+                } catch (e: Exception) {
+                    // Si falla la obtención de fotos, usar las tiendas sin URLs
+                    e.printStackTrace()
+                    nearbyStores = stores
+                }
+            } else {
+                // Si no hay API key, usar las tiendas sin URLs
+                nearbyStores = stores
+            }
+        } catch (e: Exception) {
+            nearbyStores = com.example.act2_t4_pmdm_mapsapi.model.storesData.take(5)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Tiendas de Cádiz") },
+                title = { Text("Tiendas cerca de ti") },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color(0xFF2196F3)
                 ),
@@ -71,7 +131,7 @@ fun StoresListScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            items(storesData) { store ->
+            items(nearbyStores) { store ->
                 StoreCard(
                     store = store,
                     onSwipeRight = {
@@ -85,4 +145,3 @@ fun StoresListScreen(
         }
     }
 }
-
